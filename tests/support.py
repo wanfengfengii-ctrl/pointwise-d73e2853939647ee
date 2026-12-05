@@ -64,6 +64,10 @@ class ObservedConsole(ConsoleHandler):
             lab.drop_for = None
             self.close_connection = True
             return
+        if (lab.exam_drop_for is not None and self.path == lab.exam_drop_for and status == 200):
+            lab.exam_drop_for = None
+            self.close_connection = True
+            return
         super().reply(status, result)
 
 
@@ -72,6 +76,7 @@ class Lab:
         self.office_server = self.console_server = None
         self.office_port = self.console_port = 0
         self.lookup_gate = self.drop_for = None
+        self.exam_drop_for = None
 
     def __enter__(self):
         with ExitStack() as startup:
@@ -181,3 +186,40 @@ class Lab:
 
     def seal(self, request_id='close'):
         return self.office('/seal', round_id=ROUND, request_id=request_id)
+
+    def open_exam_round(self, round_id='reveal-sat'):
+        reveal = sample('reveal.json')
+        payload = dict(reveal['round'])
+        lesson = self.office('/publish', **sample('lesson.json'))
+        self.office('/open', lesson_id=lesson['lesson_id'], **payload)
+        return reveal, lesson
+
+    def exam_prepare(self, request_id, *, round_id='reveal-sat', learner_id='lin'):
+        return self.office('/exam/prepare', round_id=round_id, learner_id=learner_id,
+                           request_id=request_id)
+
+    def exam_office_submit(self, request_id, answer, *, round_id='reveal-sat', learner_id='lin'):
+        return self.office('/exam/submit', round_id=round_id, learner_id=learner_id,
+                           request_id=request_id, answer=answer)
+
+    def exam_site_submit(self, request_id, answer, *, round_id='reveal-sat',
+                         learner_id='lin', console_id='east'):
+        return self.console('/exam/submit', round_id=round_id, learner_id=learner_id,
+                            console_id=console_id, request_id=request_id, answer=answer)
+
+    def exam_reveal(self, request_id, answer_id, *, round_id='reveal-sat',
+                    learner_id='lin', console_id='east'):
+        return self.console('/exam/reveal', round_id=round_id, learner_id=learner_id,
+                            console_id=console_id, request_id=request_id, answer_id=answer_id)
+
+    def exam_reconcile(self, *, round_id='reveal-sat', learner_id='lin'):
+        return self.office('/exam/reconcile', round_id=round_id, learner_id=learner_id)
+
+    def exam_lookup_office(self, kind, request_id, *, round_id='reveal-sat', learner_id='lin'):
+        return self.office('/exam/lookup', round_id=round_id, learner_id=learner_id,
+                           kind=kind, request_id=request_id)
+
+    def exam_lookup_site(self, kind, request_id, *, round_id='reveal-sat',
+                         learner_id='lin', console_id='east'):
+        return self.console('/exam/lookup', round_id=round_id, learner_id=learner_id,
+                            console_id=console_id, kind=kind, request_id=request_id)

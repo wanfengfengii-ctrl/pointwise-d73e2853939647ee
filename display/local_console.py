@@ -6,6 +6,16 @@ from display.install import install_grant
 from display.present import present_example
 from display.receipts import lookup_outcome, read_terminal_entries
 from display.retire import retire_grant
+from exams.console import (
+    install_exam_pack,
+    lookup_site_request,
+    read_answer_for_office,
+    read_reveal_for_office,
+    reveal_exam,
+    store_office_answer,
+    submit_site_answer,
+)
+from exams.schema import initialize_console_exam_schema
 from http_json import ApiError, JsonHandler, JsonServer, encode_json, require_text
 
 
@@ -24,6 +34,33 @@ class ConsoleHandler(JsonHandler):
             return install_grant(path, body)
         if route == '/entries':
             return {'entries': show_console(path, body.get('round_id'), body.get('console_id'))}
+        if route == '/exam/install':
+            return install_exam_pack(path, body)
+        if route == '/exam/answer':
+            return store_office_answer(path, body)
+        if route == '/exam/office/answer':
+            return read_answer_for_office(
+                path, require_text(body.get('round_id'), 'round_id'),
+            )
+        if route == '/exam/office/reveal':
+            return read_reveal_for_office(
+                path, require_text(body.get('round_id'), 'round_id'),
+            )
+        if route == '/exam/submit':
+            return submit_site_answer(
+                path, body.get('round_id'), body.get('learner_id'),
+                body.get('console_id'), body.get('request_id'), body.get('answer'),
+            )
+        if route == '/exam/reveal':
+            return reveal_exam(
+                path, body.get('round_id'), body.get('learner_id'),
+                body.get('console_id'), body.get('request_id'), body.get('answer_id'),
+            )
+        if route == '/exam/lookup':
+            return lookup_site_request(
+                path, body.get('round_id'), body.get('learner_id'),
+                body.get('console_id'), body.get('kind'), body.get('request_id'),
+            )
         if route not in ('/present', '/lookup', '/retire'):
             raise ApiError(404, 'unknown_route')
         round_id = require_text(body.get('round_id'), 'round_id')
@@ -41,6 +78,7 @@ class ConsoleHandler(JsonHandler):
 def serve_console(path, port=0, *, handler_class=ConsoleHandler):
     with closing(open_display_store(path)) as connection:
         initialize_display_schema(connection)
+        initialize_console_exam_schema(connection)
     return JsonServer(port, handler_class, path)
 
 

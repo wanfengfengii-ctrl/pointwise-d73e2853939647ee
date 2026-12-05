@@ -57,4 +57,8 @@ python3 -B -m rounds.local_office --db "$scratch/office.sqlite3" --port 8011 --d
 
 关轮会尝试核回缺失依据，再在提交事务内重新清点正式原券。结局不齐则保持开放。正式件带 `status: sealed`、`record_id`、`round_id`、`lesson_id`、首次成功的关轮 `request_id` 及 `entries`。同轮只产生一件，重复关轮可领取该件。正文和原执随原件保存，确实显示两次的同一样例保留两笔。
 
+## 交卷与揭题
+
+`/open` 可携带 `exam` 对象（`learner_id`、`console_id`、`explanation`），把一名学员的正式卷和固定解析绑定到指定台；字段与裁决细则见 [REVEAL.md](REVEAL.md)。办公端新增 `/exam/prepare`、`/exam/submit`、`/exam/reconcile`、`/exam/lookup`，现场端新增 `/exam/submit`、`/exam/reveal`、`/exam/lookup` 以及服务间交接用的 `/exam/install`、`/exam/answer`、`/exam/office/answer`、`/exam/office/reveal`。全轮只认一份正式卷，答卷原执记录原答案与实交端，揭题原执引用该答卷的 `answer_id`；欠答卷或揭题原执时 `/seal` 保持 `pending`，齐备后关轮件以 `exam` 字段保存两件原执。普通轮、普通提示和旧封件接口不变。
+
 业务裁决使用 HTTP 200 和对应状态。格式或字段无效返回 HTTP 400，未知资源返回 HTTP 404，身份或状态冲突返回 HTTP 409，错误体含 `status: error` 和 `code`。

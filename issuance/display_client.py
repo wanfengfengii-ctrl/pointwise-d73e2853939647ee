@@ -31,6 +31,23 @@ class DisplayClient:
             'round_id': round_id, 'grant_id': grant_id, 'request_id': request_id,
         })
 
+    def install_exam_pack(self, pack):
+        result = self._post('/exam/install', pack)
+        return bool(result and result.get('status') == 'installed'
+                    and result.get('round_id') == pack['round_id']
+                    and result.get('console_id') == pack['console_id'])
+
+    def deliver_exam_answer(self, receipt):
+        result = self._post('/exam/answer', receipt)
+        return bool(result and result.get('status') == 'delivered'
+                    and result.get('round_id') == receipt['round_id'])
+
+    def get_exam_answer(self, round_id):
+        return self._post('/exam/office/answer', {'round_id': round_id})
+
+    def get_exam_reveal(self, round_id):
+        return self._post('/exam/office/reveal', {'round_id': round_id})
+
     def _post(self, route, body):
         try:
             result = request_json(self.base_url, route, body, timeout=self.timeout)

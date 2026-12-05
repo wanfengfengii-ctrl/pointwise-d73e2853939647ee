@@ -4,6 +4,13 @@ from contextlib import closing
 from closing.history import read_record
 from closing.readiness import get_unsettled_grants
 from closing.seal import initialize_record_schema, seal_round
+from exams.office import (
+    lookup_exam_request,
+    prepare_exam,
+    reconcile_exam,
+    submit_office_answer,
+)
+from exams.schema import initialize_office_exam_schema
 from http_json import ApiError, JsonHandler, JsonServer, require_positive_int, require_text
 from issuance.display_client import DisplayClient
 from issuance.grants import initialize_issue_schema, issue_grant
@@ -21,6 +28,7 @@ def initialize_office(path):
     with closing(open_office_store(path)) as connection:
         initialize_material_schema(connection)
         initialize_round_schema(connection)
+        initialize_office_exam_schema(connection)
         initialize_issue_schema(connection)
         initialize_record_schema(connection)
 
@@ -38,7 +46,8 @@ class OfficeHandler(JsonHandler):
                 raise ApiError(404, 'unknown_lesson')
             return lesson.to_dict()
         if route == '/open':
-            return open_round(path, body.get('round_id'), body.get('lesson_id'), body.get('participants'))
+            return open_round(path, body.get('round_id'), body.get('lesson_id'),
+                              body.get('participants'), body.get('exam'))
         if route == '/record':
             record_id = require_text(body.get('record_id'), 'record_id')
             with closing(open_office_store(path)) as connection:
@@ -46,6 +55,14 @@ class OfficeHandler(JsonHandler):
             if record is None:
                 raise ApiError(404, 'unknown_record')
             return record
+        if route == '/exam/prepare':
+            return self.exam_prepare(body)
+        if route == '/exam/submit':
+            return self.exam_submit(body)
+        if route == '/exam/reconcile':
+            return self.exam_reconcile(body)
+        if route == '/exam/lookup':
+            return self.exam_lookup(body)
         if route not in ('/round', '/issue', '/grant', '/reconcile', '/retire', '/seal'):
             raise ApiError(404, 'unknown_route')
 
@@ -101,7 +118,33 @@ class OfficeHandler(JsonHandler):
         for grant_id in unsettled:
             outcome = self.server.display_client.lookup(round_id, grant_id)
             apply_outcome(path, round_id, grant_id, outcome)
-        return seal_round(path, round_id, request_id)
+        return seal_round(
+            path, round_id, request_id, self.server.display_client,
+        )
+
+    def exam_prepare(self, body):
+        return prepare_exam(
+            self.server.db_path, body.get('round_id'), body.get('learner_id'),
+            body.get('request_id'), self.server.display_client,
+        )
+
+    def exam_submit(self, body):
+        return submit_office_answer(
+            self.server.db_path, body.get('round_id'), body.get('learner_id'),
+            body.get('request_id'), body.get('answer'), self.server.display_client,
+        )
+
+    def exam_reconcile(self, body):
+        return reconcile_exam(
+            self.server.db_path, body.get('round_id'), body.get('learner_id'),
+            self.server.display_client,
+        )
+
+    def exam_lookup(self, body):
+        return lookup_exam_request(
+            self.server.db_path, body.get('round_id'), body.get('learner_id'),
+            body.get('kind'), body.get('request_id'),
+        )
 
 
 def serve_office(path, display_url, port=0):
