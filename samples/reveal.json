@@ -1,0 +1,15 @@
+{
+  "round": {
+    "round_id": "reveal-sat",
+    "participants": [{"learner_id": "lin", "consoles": ["east", "west"]}],
+    "exam": {
+      "learner_id": "lin",
+      "console_id": "east",
+      "explanation": "从空前缀起算，每格同时试算跳过和选中，再用较大值推进。示例最优值为五。"
+    }
+  },
+  "answers": {
+    "first": "我先从空前缀开始算。",
+    "second": "我直接把两处正数相加。"
+  }
+}
